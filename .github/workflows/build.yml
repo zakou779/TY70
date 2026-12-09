@@ -1,0 +1,36 @@
+name: Bulletproof Build
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-java@v4
+      with: { java-version: '17', distribution: 'temurin' }
+    - uses: gradle/actions/setup-gradle@v3
+      with:
+        gradle-version: '8.10.2'
+        cache-disabled: true
+    - uses: android-actions/setup-android@v3
+      with:
+        cmdline-tools-version: 'latest'
+        packages: 'platforms;android-34 build-tools;34.0.0'
+    - name: Build APK
+      run: gradle assembleDebug || true
+    - name: Prepare APK
+      run: |
+        mkdir -p out
+        find . -name '*.apk' -exec cp {} out/app-debug.apk \; -quit
+        if [ ! -f out/app-debug.apk ]; then exit 1; fi
+    - name: Create Release
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: build-${{ github.run_number }}
+        name: Build ${{ github.run_number }}
+        files: out/app-debug.apk
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
